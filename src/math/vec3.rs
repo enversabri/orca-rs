@@ -1,5 +1,5 @@
-use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 use super::EPSILON;
+use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Vec3 {
@@ -9,18 +9,36 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
+    pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
+    pub const X: Self = Self::new(1.0, 0.0, 0.0);
+    pub const Y: Self = Self::new(0.0, 1.0, 0.0);
+    pub const Z: Self = Self::new(0.0, 0.0, 1.0);
+
     #[inline]
     pub const fn new(x: f64, y: f64, z: f64) -> Self {
         Self { x, y, z }
     }
 
-    /// Nokta çarpım (Dot product): İki vektörün aynı yöne ne kadar baktığını ölçer.
+    #[inline]
+    pub fn fallback_perpendicular(self) -> Self {
+        let perp = self.cross(Self::Z);
+        if perp.norm_sq() > EPSILON * EPSILON {
+            perp.normalize()
+        } else {
+            let fallback = self.cross(Self::X);
+            if fallback.norm_sq() > EPSILON * EPSILON {
+                fallback.normalize()
+            } else {
+                Self::X
+            }
+        }
+    }
+
     #[inline]
     pub fn dot(self, other: Self) -> f64 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }
 
-    /// Çapraz çarpım (Cross product): İki vektöre de dik olan yeni bir 3B vektör üretir.
     #[inline]
     pub fn cross(self, other: Self) -> Self {
         Self {
@@ -30,26 +48,33 @@ impl Vec3 {
         }
     }
 
-    /// Uzunluğun karesi (Karekök almadan hızlı mesafe karşılaştırması için)
     #[inline]
     pub fn norm_sq(self) -> f64 {
         self.dot(self)
     }
 
-    /// Vektörün gerçek uzunluğu (Öklid normu)
     #[inline]
     pub fn norm(self) -> f64 {
         self.norm_sq().sqrt()
     }
 
-    /// Yönünü koruyarak uzunluğunu 1.0 yapar (Birim vektör)
+    #[inline]
+    pub fn distance_sq(self, other: Self) -> f64 {
+        (self - other).norm_sq()
+    }
+
+    #[inline]
+    pub fn distance(self, other: Self) -> f64 {
+        (self - other).norm()
+    }
+
     #[inline]
     pub fn normalize(self) -> Self {
         let n = self.norm();
         if n > EPSILON {
             self / n
         } else {
-            Self::default()
+            Self::ZERO
         }
     }
 }
@@ -104,11 +129,31 @@ impl Mul<Vec3> for f64 {
     }
 }
 
+impl MulAssign<f64> for Vec3 {
+    #[inline]
+    fn mul_assign(&mut self, rhs: f64) {
+        self.x *= rhs;
+        self.y *= rhs;
+        self.z *= rhs;
+    }
+}
+
 impl Div<f64> for Vec3 {
     type Output = Self;
     #[inline]
     fn div(self, rhs: f64) -> Self {
-        Self::new(self.x / rhs, self.y / rhs, self.z / rhs)
+        let inv = 1.0 / rhs;
+        Self::new(self.x * inv, self.y * inv, self.z * inv)
+    }
+}
+
+impl DivAssign<f64> for Vec3 {
+    #[inline]
+    fn div_assign(&mut self, rhs: f64) {
+        let inv = 1.0 / rhs;
+        self.x *= inv;
+        self.y *= inv;
+        self.z *= inv;
     }
 }
 
@@ -119,7 +164,6 @@ impl Neg for Vec3 {
         Self::new(-self.x, -self.y, -self.z)
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -134,40 +178,41 @@ mod tests {
         assert_eq!(a - b, Vec3::new(-3.0, 7.0, -3.0));
         assert_eq!(-a, Vec3::new(-1.0, -2.0, -3.0));
 
-        // Simetrik skaler çarpma ve bölme
         assert_eq!(a * 2.0, Vec3::new(2.0, 4.0, 6.0));
         assert_eq!(2.0 * a, Vec3::new(2.0, 4.0, 6.0));
         assert_eq!(a / 2.0, Vec3::new(0.5, 1.0, 1.5));
 
-        // Yerinde atama (AddAssign / SubAssign)
         let mut c = a;
         c += b;
         assert_eq!(c, Vec3::new(5.0, -3.0, 9.0));
         c -= b;
         assert_eq!(c, a);
+        c *= 2.0;
+        assert_eq!(c, Vec3::new(2.0, 4.0, 6.0));
+        c /= 2.0;
+        assert_eq!(c, a);
     }
 
     #[test]
     fn test_dot_and_cross_product() {
-        let i = Vec3::new(1.0, 0.0, 0.0);
-        let j = Vec3::new(0.0, 1.0, 0.0);
-        let k = Vec3::new(0.0, 0.0, 1.0);
+        assert!((Vec3::X.dot(Vec3::Y)).abs() < EPSILON);
+        assert!((Vec3::X.dot(Vec3::X) - 1.0).abs() < EPSILON);
 
-        // Dik vektörlerin nokta çarpımı 0 olmalı
-        assert!((i.dot(j)).abs() < EPSILON);
-        assert!((i.dot(i) - 1.0).abs() < EPSILON);
+        assert_eq!(Vec3::X.cross(Vec3::Y), Vec3::Z);
+        assert_eq!(Vec3::Y.cross(Vec3::Z), Vec3::X);
+        assert_eq!(Vec3::Z.cross(Vec3::X), Vec3::Y);
 
-        // Sağ el kuralı: i x j = k, j x k = i, k x i = j
-        assert_eq!(i.cross(j), k);
-        assert_eq!(j.cross(k), i);
-        assert_eq!(k.cross(i), j);
-
-        // Ters sırada çapraz çarpım negatif işaret vermeli
-        assert_eq!(j.cross(i), -k);
+        assert_eq!(Vec3::Y.cross(Vec3::X), -Vec3::Z);
     }
 
     #[test]
-    fn test_norm_and_normalize() {
+    fn test_norm_distance_and_normalize() {
+        let a = Vec3::new(1.0, 2.0, 3.0);
+        let b = Vec3::new(4.0, 6.0, 3.0);
+
+        assert!((a.distance_sq(b) - 25.0).abs() < EPSILON);
+        assert!((a.distance(b) - 5.0).abs() < EPSILON);
+
         let v = Vec3::new(3.0, 4.0, 0.0);
         assert!((v.norm_sq() - 25.0).abs() < EPSILON);
         assert!((v.norm() - 5.0).abs() < EPSILON);
@@ -180,11 +225,28 @@ mod tests {
 
     #[test]
     fn test_zero_vector_normalize_is_safe() {
-        // Sıfır veya EPSILON altı vektör normalize edildiğinde NaN üretmemeli
-        let zero = Vec3::default();
-        let tiny = Vec3::new(1e-9, -1e-9, 1e-9);
+        let scale = EPSILON * 0.1;
+        let tiny = Vec3::new(scale, -scale, scale);
 
-        assert_eq!(zero.normalize(), Vec3::default());
-        assert_eq!(tiny.normalize(), Vec3::default());
+        assert_eq!(Vec3::ZERO.normalize(), Vec3::ZERO);
+        assert_eq!(tiny.normalize(), Vec3::ZERO);
+    }
+
+    #[test]
+    fn test_fallback_perpendicular() {
+        let v = Vec3::new(3.0, -4.0, 5.0);
+        let p = v.fallback_perpendicular();
+        assert!(v.dot(p).abs() < EPSILON);
+        assert!((p.norm() - 1.0).abs() < EPSILON);
+
+        let pz = Vec3::Z.fallback_perpendicular();
+        assert!(Vec3::Z.dot(pz).abs() < EPSILON);
+        assert!((pz.norm() - 1.0).abs() < EPSILON);
+
+        let p_neg_z = (-Vec3::Z).fallback_perpendicular();
+        assert!((-Vec3::Z).dot(p_neg_z).abs() < EPSILON);
+        assert!((p_neg_z.norm() - 1.0).abs() < EPSILON);
+
+        assert_eq!(Vec3::ZERO.fallback_perpendicular(), Vec3::X);
     }
 }

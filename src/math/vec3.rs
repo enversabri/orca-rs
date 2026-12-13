@@ -1,6 +1,7 @@
 use super::EPSILON;
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
+/// 3D Euclidean vector (for representing position, velocity, or direction).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Vec3 {
     pub x: f64,
@@ -19,6 +20,10 @@ impl Vec3 {
         Self { x, y, z }
     }
 
+    /// Returns a deterministic unit vector perpendicular to `self` without producing `NaN`.
+    ///
+    /// Tries the cross product with `Z` first to keep lateral evasion in the XY plane during
+    /// level flight; falls back to `X` if parallel to `Z`, and returns `Vec3::X` for a zero vector.
     #[inline]
     pub fn fallback_perpendicular(self) -> Self {
         let perp = self.cross(Self::Z);
@@ -34,11 +39,13 @@ impl Vec3 {
         }
     }
 
+    /// Dot product (scalar product) of two vectors.
     #[inline]
     pub fn dot(self, other: Self) -> f64 {
         self.x * other.x + self.y * other.y + self.z * other.z
     }
 
+    /// Right-handed cross product (vector product) of two vectors.
     #[inline]
     pub fn cross(self, other: Self) -> Self {
         Self {
@@ -48,34 +55,35 @@ impl Vec3 {
         }
     }
 
+    /// Squared Euclidean norm (preferred in comparisons to avoid `sqrt` overhead).
     #[inline]
     pub fn norm_sq(self) -> f64 {
         self.dot(self)
     }
 
+    /// Euclidean norm (length) of the vector.
     #[inline]
     pub fn norm(self) -> f64 {
         self.norm_sq().sqrt()
     }
 
+    /// Squared Euclidean distance between two points (avoids `sqrt`).
     #[inline]
     pub fn distance_sq(self, other: Self) -> f64 {
         (self - other).norm_sq()
     }
 
+    /// Euclidean distance between two points.
     #[inline]
     pub fn distance(self, other: Self) -> f64 {
         (self - other).norm()
     }
 
+    /// Returns a unit vector; returns `Vec3::ZERO` if the length is below `EPSILON` to prevent `NaN`.
     #[inline]
     pub fn normalize(self) -> Self {
         let n = self.norm();
-        if n > EPSILON {
-            self / n
-        } else {
-            Self::ZERO
-        }
+        if n > EPSILON { self / n } else { Self::ZERO }
     }
 }
 
@@ -142,6 +150,7 @@ impl Div<f64> for Vec3 {
     type Output = Self;
     #[inline]
     fn div(self, rhs: f64) -> Self {
+        // Compute reciprocal once to replace 3 divisions with 3 multiplications.
         let inv = 1.0 / rhs;
         Self::new(self.x * inv, self.y * inv, self.z * inv)
     }

@@ -1,27 +1,32 @@
 use super::Vec3;
 
+/// 3D half-space constraint plane defined by a point on the plane and an inward unit normal.
+///
+/// The `normal` points toward the feasible (collision-free) half-space and is assumed
+/// to be normalized (unit length) by all distance and projection methods.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Plane {
-    /// Düzlemin üzerindeki bir referans noktası
     pub point: Vec3,
-    /// Düzlemden dışarı (izin verilen güvenli yarı uzaya) bakan birim normal vektörü
     pub normal: Vec3,
 }
 
 impl Plane {
+    /// Creates a new plane. Caller must ensure `normal` is a unit vector.
     #[inline]
     pub const fn new(point: Vec3, normal: Vec3) -> Self {
         Self { point, normal }
     }
 
-    /// Bir hız noktasının düzleme olan işaretli dik mesafesini hesaplar.
-    /// Pozitif değer güvenli tarafı, negatif değer yasaklı bölgeyi gösterir.
+    /// Signed distance from `v` to the plane along `normal`.
+    ///
+    /// Positive values lie in the feasible half-space, zero lies on the plane,
+    /// and negative values violate the constraint.
     #[inline]
     pub fn signed_distance(&self, v: Vec3) -> f64 {
         (v - self.point).dot(self.normal)
     }
 
-    /// Verilen hız vektörünü düzlemin üzerine dik olarak iz düşürür (projekte eder).
+    /// Orthogonally projects `v` onto the plane (requires unit `normal`).
     #[inline]
     pub fn project(&self, v: Vec3) -> Vec3 {
         v - self.signed_distance(v) * self.normal
@@ -35,18 +40,13 @@ mod tests {
 
     #[test]
     fn test_signed_distance() {
-        // z = 5 yüksekliğinde, normali yukarı (+z) bakan yatay düzlem
         let plane = Plane::new(Vec3::new(0.0, 0.0, 5.0), Vec3::new(0.0, 0.0, 1.0));
-
-        // Güvenli tarafta (z = 8 -> +3.0 mesafe)
         let safe_v = Vec3::new(2.0, -3.0, 8.0);
         assert!((plane.signed_distance(safe_v) - 3.0).abs() < EPSILON);
 
-        // Tam düzlemin üzerinde (z = 5 -> 0.0 mesafe)
         let on_plane = Vec3::new(10.0, 4.0, 5.0);
         assert!(plane.signed_distance(on_plane).abs() < EPSILON);
 
-        // Yasaklı tarafta (z = 2 -> -3.0 mesafe)
         let unsafe_v = Vec3::new(1.0, 1.0, 2.0);
         assert!((plane.signed_distance(unsafe_v) - (-3.0)).abs() < EPSILON);
     }

@@ -4,6 +4,8 @@ build-backend = "maturin"
 
 [project]
 name = "orca3d-rs"
+description = "3D Optimal Reciprocal Collision Avoidance (ORCA) solver written in Rust with Python bindings"
+readme = "README.md"
 requires-python = ">=3.8"
 classifiers = [
     "Programming Language :: Rust",
@@ -11,6 +13,9 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: PyPy",
 ]
 dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/enversabri/orca-rs"
 
 [tool.maturin]
 module-name = "orca_rs"

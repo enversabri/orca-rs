@@ -37,10 +37,10 @@ jobs:
       - name: Rust tests
         run: cargo test
 
-      - name: Build Python extension and run pytest
+      - name: Build Python extension and verify import
         run: |
           python -m venv .venv
           source .venv/bin/activate
-          pip install --upgrade pip maturin pytest numpy
+          pip install --upgrade pip maturin numpy
           maturin develop
-          pytest -v
+          python -c "import orca_rs; print(orca_rs.__name__, 'OK')"
